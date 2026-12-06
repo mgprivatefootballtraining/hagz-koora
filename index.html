@@ -177,7 +177,7 @@
     <div class="overlay" id="endOv">
       <h3 id="endTitle">خلص الماتش</h3>
       <div class="big" id="endScore">0 - 0</div>
-      <div class="stats"><div><b id="endGoals">0</b>أهدافك</div><div><b id="endShots">0</b>تسديداتك</div><div><b id="endBest">0</b>أحسن نتيجة</div></div>
+      <div class="stats"><div><b id="endGoals">0</b>أهدافك</div><div><b id="endShots">0</b>تسديدات</div><div><b id="endBest">0</b>أحسن نتيجة</div></div>
       <button class="btn" id="againBtn">ماتش تاني</button>
       <button class="btn ghost" id="endHomeBtn">الرئيسية</button>
     </div>
@@ -397,6 +397,10 @@ function drawAvatar(host, p){
   ctx.clearRect(0,0,64,64);
   ctx.fillStyle = '#0a1526'; ctx.fillRect(0,0,64,64);
   drawPlayerToken(ctx, 32, 30, 17, p);
+  if (p.photo) {
+    const img = getPhoto(p.photo);
+    if (!img.complete || !img.naturalWidth) img.addEventListener('load', () => drawAvatar(host, p), { once: true });
+  }
 }
 const fileInput = document.createElement('input');
 fileInput.type = 'file'; fileInput.accept = 'image/*';
@@ -691,7 +695,7 @@ function aiPlayer(p, dt){
     const toward = (p.side === 'home' ? ball.vy > 60 : ball.vy < -60) || Math.abs(ball.y - lineY) < 150;
     if (toward) gx = clamp(ball.x, goalL + 10, goalR - 10);
     tx = gx; ty = lineY;
-    if (dist(p, ball) < p.r + 30 && Math.abs(ball.y - lineY) < 70) {
+    if (dist(p, ball) < p.r + 20 && Math.abs(ball.y - lineY) < 58 && Math.random() < .6) {
       // keeper clears the ball
       const dirY = p.side === 'home' ? -1 : 1;
       ball.owner = null;
@@ -735,6 +739,7 @@ function aiPlayer(p, dt){
       const sp = 760 + Math.random() * 220;
       ball.owner = null; ball.x = p.x + Math.cos(a) * 20; ball.y = p.y + Math.sin(a) * 20;
       ball.vx = Math.cos(a) * sp; ball.vy = Math.sin(a) * sp; M.cooldown = .3;
+      if (p.side === 'home') M.shots++;
       sfxKick(.85);
     }
     return moveTo(p, tx, ty, 205 * DIFF[S.settings.difficulty], dt);
