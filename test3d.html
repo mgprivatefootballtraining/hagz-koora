@@ -1073,6 +1073,8 @@ const wx = x => ((x - 360) / F.w) * W3.W;
 const wz = y => ((y - (F.y + F.h / 2)) / F.h) * W3.L;
 
 let renderer = null, scene = null, camera = null, camLook = null, ready3D = false;
+const DPR = window.devicePixelRatio || 1;
+let qScale = 1;
 let models = [], ballMesh = null;
 const texCache = {};
 
@@ -1253,9 +1255,7 @@ function shadowTexture(){
 function init3D(){
   if (ready3D) return;
   renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  const DPR = window.devicePixelRatio || 1;
-let qScale = 1;
-renderer.setPixelRatio(Math.min(1.6, DPR));
+  renderer.setPixelRatio(Math.min(1.6, DPR) * qScale);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene();
@@ -1303,6 +1303,7 @@ renderer.setPixelRatio(Math.min(1.6, DPR));
   ballMesh.userData.shadow = ballShadow;
 
   ready3D = true;
+  window.__cam = () => ({ p: camera.position.toArray().map(v => +v.toFixed(2)), l: camLook.toArray().map(v => +v.toFixed(2)), q: qScale });
 }
 function buildStadium(){
   const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture() });
@@ -1674,4 +1675,4 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 </body>
-  </html>
+</html>
