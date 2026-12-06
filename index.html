@@ -831,7 +831,7 @@ function update(dt){
     ball.vx = o.vx; ball.vy = o.vy;
   } else {
     ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-    const damp = Math.pow(.32, dt);
+    const damp = Math.pow(.20, dt);
     ball.vx *= damp; ball.vy *= damp;
     // side walls
     if (ball.x < F.x + ball.r) { ball.x = F.x + ball.r; ball.vx = Math.abs(ball.vx) * .55; }
@@ -852,7 +852,8 @@ function update(dt){
     let best = null, bd = 1e9;
     for (const p of M.players) {
       const d = dist(p, ball);
-      const reach = p.r + ball.r + 6;
+      const reach = p.r + ball.r + 12;
+      if (d < reach * 2.1) { ball.vx *= .84; ball.vy *= .84; }   // first touch traps the ball
       if (d < reach && d < bd) { bd = d; best = p; }
     }
     if (best) {
