@@ -92,6 +92,8 @@
   .score{background:rgba(6,14,26,.86);border:1px solid rgba(255,255,255,.12);border-radius:12px;
     padding:7px 12px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}
   .score .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+  .score .scnum{direction:ltr;unicode-bidi:isolate;display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+  .score .scnum .dash{opacity:.4}
   .score .tn{font-size:11px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85;font-weight:700}
   .clock{background:rgba(6,14,26,.86);border:1px solid rgba(255,255,255,.12);border-radius:12px;
     padding:7px 12px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;margin-inline-start:auto}
@@ -121,7 +123,8 @@
   .overlay.show{display:flex}
   .overlay h3{font-size:30px;margin:0 0 6px;font-weight:900}
   .overlay p{color:var(--dim);margin:4px 0 20px;font-size:15px}
-  .big{font-size:52px;font-weight:900;color:var(--gold);margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .big{font-size:52px;font-weight:900;color:var(--gold);margin:6px 0 2px;font-variant-numeric:tabular-nums;
+    direction:ltr;unicode-bidi:isolate}
   .stats{display:flex;gap:18px;justify-content:center;color:var(--dim);font-size:13px;margin-bottom:18px}
   .stats b{color:var(--ink);font-size:18px;display:block;font-variant-numeric:tabular-nums}
 </style>
@@ -156,7 +159,7 @@
   <section id="match" class="screen">
     <canvas id="cv"></canvas>
     <div id="hud">
-      <div class="score"><span class="dot" id="dotA"></span><span class="tn" id="nmA">فريقي</span><span id="scA">0</span><span style="opacity:.4">-</span><span id="scB">0</span><span class="tn" id="nmB">الخصم</span><span class="dot" id="dotB"></span></div>
+      <div class="score"><span class="dot" id="dotA"></span><span class="tn" id="nmA">فريقي</span><span class="scnum"><span id="scA">0</span><span class="dash">-</span><span id="scB">0</span></span><span class="tn" id="nmB">الخصم</span><span class="dot" id="dotB"></span></div>
       <div class="clock" id="clock">02:00</div>
       <button class="iconbtn" id="pauseBtn">⏸</button>
     </div>
