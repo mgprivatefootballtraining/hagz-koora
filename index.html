@@ -509,6 +509,7 @@ function newMatch(){
   for (let i = 0; i < 5; i++) M.players.push(mkP('home', i));
   for (let i = 0; i < 5; i++) M.players.push(mkP('away', i));
   M.ctrl = M.players[3];
+  window.__M = M;
   $('#scA').textContent = '0'; $('#scB').textContent = '0';
   $('#dotA').style.background = S.teams.home.players[3].color;
   $('#dotB').style.background = S.teams.away.players[3].color;
@@ -677,7 +678,8 @@ function aiPlayer(p, dt){
   const mates = teamOf(p.side).filter(q => q !== p);
   let tx = p.home[0], ty = p.home[1];
   const shift = (ball.y - MID) * .22;
-  const near = mates.reduce((a, q) => dist(q, ball) < dist(a, ball) ? q : a, mates[0]);
+  const squad = teamOf(p.side).filter(q => q.role !== 'GK');
+  const near = squad.reduce((a, q) => dist(q, ball) < dist(a, ball) ? q : a, squad[0]);
 
   if (p.role === 'GK') {
     const lineY = p.side === 'home' ? BOT - 26 : TOP + 26;
@@ -1085,6 +1087,7 @@ function frame(t){
   rafId = requestAnimationFrame(frame);
   const dt = Math.min(.034, Math.max(.001, (t - lastT) / 1000));
   lastT = t;
+  window.__dt = dt;
   if (M && !M.paused && !M.over) { update(dt); }
   if (M) { paintStam(); updateClock(); render(); }
 }
