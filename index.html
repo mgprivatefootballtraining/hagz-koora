@@ -962,7 +962,7 @@ function update(dt){
     if (c2) {
       const tx = target ? target.x : ball.x, ty = target ? target.y : ball.y;
       const dx = tx - c2.x, dy = ty - c2.y, l = Math.hypot(dx, dy) || 1;
-      const spd = slide ? 640 : 430;
+      const spd = slide ? 660 : 480;
       const gap = target ? target.r + c2.r + 4 : 12;
       c2.pressT = slide ? 0.5 : 0.28;
       if (l > gap) {
@@ -983,7 +983,7 @@ function update(dt){
         }
       }
     }
-    if (M.press && pr.t > (slide ? .62 : .4)) M.press = null;
+    if (M.press && pr.t > (slide ? 1.0 : 1.15)) M.press = null;
   }
 
   // AI for everyone else
