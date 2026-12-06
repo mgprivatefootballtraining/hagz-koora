@@ -117,6 +117,7 @@
     border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:7px 12px;font-weight:800;
     font-size:15px;font-variant-numeric:tabular-nums;margin-inline-start:auto;letter-spacing:.5px}
   #pauseBtn,#camBtn{pointer-events:auto}
+  #camBtn{font-size:12px;font-weight:800;letter-spacing:-.2px}
   #acts{position:absolute;right:14px;bottom:calc(20px + env(safe-area-inset-bottom));width:196px;height:150px;z-index:4;touch-action:none}
   .abtn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
     font-weight:900;border:3px solid rgba(255,255,255,.32);box-shadow:0 6px 18px rgba(0,0,0,.45);
@@ -188,7 +189,7 @@
         <span class="tn" id="nmB">الخصم</span><span class="badge" id="dotB"></span>
       </div>
       <div class="clock" id="clock">02:00</div>
-      <button class="iconbtn" id="camBtn" title="زاوية الكاميرا">🎥</button>
+      <button class="iconbtn" id="camBtn" title="زاوية الكاميرا">كام</button>
       <button class="iconbtn" id="pauseBtn">⏸</button>
     </div>
     <div id="stick"><div class="knob"></div></div>
@@ -1695,7 +1696,7 @@ function updateCamera(dt){
   if (mode === 'side') {
     // side-on from the touchline, tracking along the length of the pitch
     want = new THREE.Vector3(W3.W / 2 + 8, 11.5, clamp(bz, -W3.L / 2 + 3, W3.L / 2 - 3));
-    look = new THREE.Vector3(2, 0.9, clamp(bz * 0.96, -W3.L / 2, W3.L / 2) - lead * 0.4);
+    look = new THREE.Vector3(2, 2.4, clamp(bz * 0.96, -W3.L / 2, W3.L / 2) - lead * 0.4);
     kPos = 0.012; kLook = 0.004;
   } else if (mode === 'player') {
     // low and close behind the player you control
@@ -1708,7 +1709,7 @@ function updateCamera(dt){
     // tight action cam: pulls back as the ball speeds up
     const backA = 10.5 + clamp(speed / 130, 0, 5.5);
     want = new THREE.Vector3(bx * 0.9, 5.4 + clamp(speed / 260, 0, 3), clamp(bz + backA, -W3.L / 2 + 4, W3.L / 2 - 4));
-    look = new THREE.Vector3(bx * 0.92, 0.85, bz - 6 - lead * 1.4);
+    look = new THREE.Vector3(bx * 0.92, 0.85, bz - 4 - lead * 1.2);
     kPos = 0.006; kLook = 0.0012;
   } else if (mode === 'close') {
     // low dramatic angle near the grass
