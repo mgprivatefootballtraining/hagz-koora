@@ -1401,8 +1401,14 @@ function startMatch(){
   $('#endOv').classList.remove('show');
   resize();
   newMatch();
-  init3D();
-  buildModels();
+  try {
+    init3D();
+    buildModels();
+  } catch (err) {
+    // no WebGL / renderer failed: fall back to the 2D build instead of a dead screen
+    location.replace('classic/');
+    return;
+  }
   M.paused = false;
   sfxWhistle();
   flash('يلا بينا!', 900);
