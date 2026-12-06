@@ -795,11 +795,13 @@ function update(dt){
 
   // choose controlled player
   const homeField = M.players.filter(p => p.side === 'home' && p.role !== 'GK');
+  const stickActive = M.stick && Math.hypot(M.stick.dx, M.stick.dy) > .25;
   if (ball.owner && ball.owner.side === 'home') M.ctrl = ball.owner;
   else {
     const nearest = homeField.reduce((a, p) => dist(p, ball) < dist(a, ball) ? p : a, homeField[0]);
     if (!M.ctrl || M.ctrl.side !== 'home' || M.ctrl.role === 'GK') M.ctrl = nearest;
-    else if (dist(nearest, ball) + 70 < dist(M.ctrl, ball)) M.ctrl = nearest;
+    else if (!stickActive && dist(nearest, ball) + 40 < dist(M.ctrl, ball)) M.ctrl = nearest;
+    else if (stickActive && dist(M.ctrl, ball) > 300 && dist(nearest, ball) + 140 < dist(M.ctrl, ball)) M.ctrl = nearest;
   }
 
   // user movement
