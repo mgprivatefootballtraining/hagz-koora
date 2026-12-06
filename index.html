@@ -550,8 +550,8 @@ function mkP(side, i){
   const data = S.teams[side].players[i];
   const home = side === 'home';
   const base = home
-    ? [[360, BOT - 40], [232, BOT - 300], [488, BOT - 300], [360, BOT - 560], [360, BOT - 800]][i]
-    : [[360, TOP + 40], [232, TOP + 300], [488, TOP + 300], [360, TOP + 560], [360, TOP + 800]][i];
+    ? [[360, BOT - 40], [232, BOT - 250], [488, BOT - 250], [360, BOT - 470], [360, BOT - 620]][i]
+    : [[360, TOP + 40], [232, TOP + 250], [488, TOP + 250], [360, TOP + 470], [360, TOP + 620]][i];
   const r = sizes(data) * (i === 0 ? 1.06 : 1);
   return {
     side, i, data, r, role: i === 0 ? 'GK' : data.role,
