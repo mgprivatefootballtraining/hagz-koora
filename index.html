@@ -476,7 +476,7 @@ const TOP = F.y, BOT = F.y + F.h;
 const MID = F.y + F.h / 2;
 const DIFF = [0.82, 1, 1.22];   // easy / normal / hard
 
-let cv, ctx, dpr = 1, sc = 1, ox = 0, oy = 0;
+let cv = document.getElementById('cv'), ctx = cv.getContext('2d'), dpr = 1, sc = 1, ox = 0, oy = 0;
 let M = null;
 let lastT = 0;
 let rafId = 0;
@@ -1125,8 +1125,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && M && !M.over) { M.paused = true; $('#pauseOv').classList.add('show'); }
 });
 
-cv = $('#cv');
-ctx = cv.getContext('2d');
 resize();
 renderEditor();
 
