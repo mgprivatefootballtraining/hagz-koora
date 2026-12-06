@@ -273,6 +273,8 @@ function load(){
     const d = defaultState();
     // shallow repair so old/partial saves never break the game
     s.settings = Object.assign(d.settings, s.settings || {});
+    // one-time bump: everyone gets the new top quality level until they pick one
+    if (!s.settings.qv) { s.settings.quality = 3; s.settings.qv = 2; }
     s.teams = s.teams || d.teams;
     for (const side of ['home','away']) {
       if (!s.teams[side] || !Array.isArray(s.teams[side].players) || s.teams[side].players.length !== 5)
