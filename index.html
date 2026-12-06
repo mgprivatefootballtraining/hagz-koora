@@ -1298,11 +1298,12 @@ function init3D(){
   sunLight.position.set(18, 34, 12);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
-  sunLight.shadow.camera.left = -34; sunLight.shadow.camera.right = 34;
-  sunLight.shadow.camera.top = 34; sunLight.shadow.camera.bottom = -34;
-  sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 95;
-  sunLight.shadow.bias = -0.0012;
+  sunLight.shadow.camera.left = -17; sunLight.shadow.camera.right = 17;
+  sunLight.shadow.camera.top = 17; sunLight.shadow.camera.bottom = -17;
+  sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 80;
+  sunLight.shadow.bias = -0.0015;
   scene.add(sunLight);
+  scene.add(sunLight.target);
   const fill = new THREE.DirectionalLight(0xbfd4ff, .35);
   fill.position.set(-20, 14, -18);
   scene.add(fill);
@@ -1641,6 +1642,12 @@ function updateModels(dt){
       ballMesh.userData.shadow.position.set(ballMesh.position.x, 0.03, ballMesh.position.z);
       ballMesh.userData.shadow.material.opacity = Math.max(0.15, 0.6 - h * 0.12);
     }
+    // keep the shadow frustum tight around the action
+    if (sunLight && sunLight.castShadow && renderer && renderer.shadowMap && renderer.shadowMap.enabled) {
+      sunLight.target.position.set(ballMesh.position.x, 0, ballMesh.position.z);
+      sunLight.position.set(ballMesh.position.x + 14, 30, ballMesh.position.z + 9);
+      sunLight.target.updateMatrixWorld();
+    }
     // trail behind hard shots
     const bSpeed = Math.hypot(M.ball.vx, M.ball.vy);
     let slot = null;
@@ -1687,26 +1694,25 @@ function updateCamera(dt){
 
   if (mode === 'side') {
     // side-on from the touchline, tracking along the length of the pitch
-    want = new THREE.Vector3(W3.W / 2 + 12, 14, clamp(bz, -W3.L / 2 + 3, W3.L / 2 - 3));
-    look = new THREE.Vector3(-1, 1.0, clamp(bz * 0.96, -W3.L / 2, W3.L / 2) - lead * 0.4);
+    want = new THREE.Vector3(W3.W / 2 + 8, 11.5, clamp(bz, -W3.L / 2 + 3, W3.L / 2 - 3));
+    look = new THREE.Vector3(2, 0.9, clamp(bz * 0.96, -W3.L / 2, W3.L / 2) - lead * 0.4);
     kPos = 0.012; kLook = 0.004;
   } else if (mode === 'player') {
     // low and close behind the player you control
     const p = M.ctrl || M.players[0];
     const px = wx(p.x), pz = wz(p.y);
-    const fx = p.fx || 0, fy = p.fy || -1;
-    want = new THREE.Vector3(px - fx * 7.5, 4.3, pz - fy * 7.5);
-    look = new THREE.Vector3(bx * 0.5 + px * 0.5, 0.85, bz * 0.5 + pz * 0.5 - 3 - lead);
-    kPos = 0.03; kLook = 0.008;
+    want = new THREE.Vector3(px * 0.9, 4.2, clamp(pz + 7.8, -W3.L / 2 + 3, W3.L / 2 + 2));
+    look = new THREE.Vector3(px, 1.05, pz - 3 - lead * 0.5);
+    kPos = 0.025; kLook = 0.006;
   } else if (mode === 'action') {
     // tight action cam: pulls back as the ball speeds up
     const backA = 10.5 + clamp(speed / 130, 0, 5.5);
-    want = new THREE.Vector3(bx * 0.9, 5.4 + clamp(speed / 260, 0, 3), bz + backA);
+    want = new THREE.Vector3(bx * 0.9, 5.4 + clamp(speed / 260, 0, 3), clamp(bz + backA, -W3.L / 2 + 4, W3.L / 2 - 4));
     look = new THREE.Vector3(bx * 0.92, 0.85, bz - 6 - lead * 1.4);
     kPos = 0.006; kLook = 0.0012;
   } else if (mode === 'close') {
     // low dramatic angle near the grass
-    want = new THREE.Vector3(bx * 0.95, 2.5 + nearGoal * 0.6, bz + 9.5);
+    want = new THREE.Vector3(bx * 0.95, 2.6 + nearGoal * 0.6, clamp(bz + 9.5, -W3.L / 2 + 4, W3.L / 2 - 4));
     look = new THREE.Vector3(bx, 0.9, bz - 5 - lead);
     kPos = 0.01; kLook = 0.002;
   } else {
@@ -1714,7 +1720,7 @@ function updateCamera(dt){
     const back = Math.max(16, dist * 1.08);
     const camZ = Math.min(37, bz + back);
     const over = Math.max(0, camZ - 22);
-    const high = Math.max(11.5, dist * 0.66) + over * 0.95;
+    const high = Math.max(11, dist * 0.64) + over * 0.58;
     want = new THREE.Vector3(bx * 0.5, high, camZ);
     look = new THREE.Vector3(bx * 0.58, 0.9, bz - Math.max(9, dist * 0.66) - lead);
   }
