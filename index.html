@@ -116,7 +116,7 @@
   .clock{background:linear-gradient(180deg,rgba(12,22,38,.94),rgba(8,16,28,.88));
     border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:7px 12px;font-weight:800;
     font-size:15px;font-variant-numeric:tabular-nums;margin-inline-start:auto;letter-spacing:.5px}
-  #pauseBtn{pointer-events:auto}
+  #pauseBtn,#camBtn{pointer-events:auto}
   #acts{position:absolute;right:14px;bottom:calc(20px + env(safe-area-inset-bottom));width:196px;height:150px;z-index:4;touch-action:none}
   .abtn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
     font-weight:900;border:3px solid rgba(255,255,255,.32);box-shadow:0 6px 18px rgba(0,0,0,.45);
@@ -188,6 +188,7 @@
         <span class="tn" id="nmB">الخصم</span><span class="badge" id="dotB"></span>
       </div>
       <div class="clock" id="clock">02:00</div>
+      <button class="iconbtn" id="camBtn" title="زاوية الكاميرا">🎥</button>
       <button class="iconbtn" id="pauseBtn">⏸</button>
     </div>
     <div id="stick"><div class="knob"></div></div>
@@ -245,7 +246,7 @@ function defPlayer(i, side){
 function defaultState(){
   return {
     v: 1,
-    settings: { minutes: 2, difficulty: 1, sound: true },
+    settings: { minutes: 2, difficulty: 1, sound: true, cam: 'broadcast', quality: 2 },
     teams: {
       home: { name: 'فريقي', players: [0,1,2,3,4].map(i => defPlayer(i,'home')) },
       away: { name: 'الخصم', players: [0,1,2,3,4].map(i => defPlayer(i,'away')) }
@@ -412,7 +413,12 @@ function renderEditor(){
     <div class="lbl" style="margin-top:10px">مستوى الخصم</div>
     <div class="rowline">${['سهل','عادي','صعب'].map((d,i)=>`<button class="mini ${S.settings.difficulty===i?'on':''}" data-set="difficulty" data-v="${i}">${d}</button>`).join('')}</div>
     <div class="lbl" style="margin-top:10px">الصوت</div>
-    <div class="rowline"><button class="mini" data-set="sound" data-v="${S.settings.sound?1:0}">${S.settings.sound?'🔊 شغال':'🔇 مقفول'}</button></div>`;
+    <div class="rowline"><button class="mini" data-set="sound" data-v="${S.settings.sound?1:0}">${S.settings.sound?'🔊 شغال':'🔇 مقفول'}</button></div>
+    <div class="lbl" style="margin-top:10px">زاوية الكاميرا</div>
+    <div class="rowline">${CAM_MODES.map(m=>`<button class="mini ${camKey()===m.key?'on':''}" data-set="cam" data-v="${m.key}">${m.name}</button>`).join('')}</div>
+    <div class="lbl" style="margin-top:10px">جودة الرسومات</div>
+    <div class="rowline">${QUALITY.map((q,i)=>`<button class="mini ${qLevel()===i?'on':''}" data-set="quality" data-v="${i}">${q}</button>`).join('')}</div>
+    <div class="lbl" style="margin-top:10px;font-weight:400;opacity:.6;font-size:11px">عالي = أعلى دقة وظلال وتفاصيل. لو الجهاز هنج بينزل تلقائي.</div>`;
   wrap.appendChild(set);
   // style selected chips
   $$('.mini.on', wrap).forEach(b => { b.style.background = 'linear-gradient(180deg,#f7d270,#e0a52e)'; b.style.color = '#221703'; });
@@ -479,8 +485,12 @@ $('#plist').addEventListener('click', e => {
   }
   if (t.dataset.set) {
     const k = t.dataset.set, v = Number(t.dataset.v);
-    S.settings[k] = k === 'sound' ? !S.settings.sound : v;
-    save(); renderEditor(); return;
+    if (k === 'sound') S.settings[k] = !S.settings.sound;
+    else if (k === 'cam') S.settings[k] = String(t.dataset.v);
+    else S.settings[k] = v;
+    save();
+    if (k === 'quality') applyQuality();
+    renderEditor(); return;
   }
 });
 $('#plist').addEventListener('input', e => {
@@ -1075,7 +1085,19 @@ const wz = y => ((y - (F.y + F.h / 2)) / F.h) * W3.L;
 let renderer = null, scene = null, camera = null, camLook = null, ready3D = false;
 const DPR = window.devicePixelRatio || 1;
 let qScale = 1;
-let models = [], ballMesh = null;
+let models = [], ballMesh = null, trailPool = [];
+let sunLight = null, detailGroup = null, highGroup = null;
+const QUALITY = ['خفيف', 'متوسط', 'عالي'];
+const CAM_MODES = [
+  { key: 'broadcast', name: 'بث' },
+  { key: 'side', name: 'جانبي' },
+  { key: 'player', name: 'خلف اللاعب' },
+  { key: 'action', name: 'حركي' },
+  { key: 'close', name: 'قريب' }
+];
+function camKey(){ return S.settings.cam || 'broadcast'; }
+function camIndex(){ const i = CAM_MODES.findIndex(m => m.key === camKey()); return i < 0 ? 0 : i; }
+function qLevel(){ const q = S.settings.quality; return q === 0 || q === 1 || q === 2 ? q : 2; }
 const texCache = {};
 
 function texFrom(c, rx, ry){
@@ -1093,9 +1115,14 @@ function pitchTexture(){
   const grad = g.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0, '#2a6f45'); grad.addColorStop(.5, '#2f7c4c'); grad.addColorStop(1, '#27653f');
   g.fillStyle = grad; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 18; i++) {
-    g.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.045)';
-    g.fillRect(0, i * H / 18, W, H / 18);
+  for (let i = 0; i < 20; i++) {
+    g.fillStyle = i % 2 ? 'rgba(255,255,255,.065)' : 'rgba(0,0,0,.06)';
+    g.fillRect(0, i * H / 20, W, H / 20);
+  }
+  for (let i = 0; i < 9000; i++) {
+    const nx = Math.random() * W, ny = Math.random() * H;
+    g.fillStyle = Math.random() > .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)';
+    g.fillRect(nx, ny, 2 + Math.random() * 3, 2 + Math.random() * 3);
   }
   const sx = W / F.w, sy = H / F.h;
   const X = v => (v - F.x) * sx, Y = v => (v - F.y) * sy;
@@ -1267,12 +1294,22 @@ function init3D(){
   camera.lookAt(camLook);
 
   scene.add(new THREE.HemisphereLight(0xd8e8ff, 0x2f5a3a, 1.35));
-  const sun = new THREE.DirectionalLight(0xfff4e0, 1.5);
-  sun.position.set(18, 34, 12);
-  scene.add(sun);
+  sunLight = new THREE.DirectionalLight(0xfff4e0, 1.5);
+  sunLight.position.set(18, 34, 12);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.left = -34; sunLight.shadow.camera.right = 34;
+  sunLight.shadow.camera.top = 34; sunLight.shadow.camera.bottom = -34;
+  sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 95;
+  sunLight.shadow.bias = -0.0012;
+  scene.add(sunLight);
   const fill = new THREE.DirectionalLight(0xbfd4ff, .35);
   fill.position.set(-20, 14, -18);
   scene.add(fill);
+  detailGroup = new THREE.Group();
+  highGroup = new THREE.Group();
+  scene.add(detailGroup, highGroup);
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   // pitch
   const pitch = new THREE.Mesh(
@@ -1280,6 +1317,7 @@ function init3D(){
     new THREE.MeshLambertMaterial({ map: pitchTexture() })
   );
   pitch.rotation.x = -Math.PI / 2;
+  pitch.receiveShadow = true;
   scene.add(pitch);
 
   // surrounding grass apron
@@ -1295,6 +1333,7 @@ function init3D(){
   buildGoals();
 
   ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), new THREE.MeshLambertMaterial({ map: ballTexture() }));
+  ballMesh.castShadow = true;
   scene.add(ballMesh);
   const ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }));
   ballShadow.rotation.x = -Math.PI / 2;
@@ -1303,7 +1342,20 @@ function init3D(){
   ballMesh.userData.shadow = ballShadow;
 
   ready3D = true;
-  window.__cam = () => ({ p: camera.position.toArray().map(v => +v.toFixed(2)), l: camLook.toArray().map(v => +v.toFixed(2)), q: qScale });
+  // ball trail for hard shots
+  trailPool = [];
+  for (let i = 0; i < 14; i++) {
+    const tm = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 6, 5),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })
+    );
+    tm.visible = false;
+    tm.userData.life = 0;
+    scene.add(tm);
+    trailPool.push(tm);
+  }
+  applyQuality();
+  window.__hagz = () => ({ mode: camKey(), q: qScale, ql: qLevel(), pr: +renderer.getPixelRatio().toFixed(2), shadow: !!(renderer.shadowMap && renderer.shadowMap.enabled), cam: camera.position.toArray().map(v => +v.toFixed(2)), look: camLook.toArray().map(v => +v.toFixed(2)) });
 }
 function buildStadium(){
   const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture() });
@@ -1337,6 +1389,48 @@ function buildStadium(){
     const b = new THREE.Mesh(new THREE.BoxGeometry(W3.W + 2, 1.1, 0.3), adMat);
     b.position.set(0, 0.55, sz * (W3.L / 2 + 1.2));
     scene.add(b);
+  }
+  // ---- upper tier: more crowd depth (medium + high) ----
+  const crowd2 = new THREE.MeshLambertMaterial({ map: crowdTexture() });
+  for (const sx of [-1, 1]) {
+    const tier = new THREE.Mesh(new THREE.BoxGeometry(11, 7, W3.L + 30), crowd2);
+    tier.position.set(sx * (W3.W / 2 + 21), 10, 0);
+    detailGroup.add(tier);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(12, 0.7, W3.L + 30), wall);
+    cap.position.set(sx * (W3.W / 2 + 21), 13.8, 0);
+    detailGroup.add(cap);
+  }
+  for (const sz of [-1, 1]) {
+    const tier = new THREE.Mesh(new THREE.BoxGeometry(W3.W + 34, 7, 11), crowd2);
+    tier.position.set(0, 10, sz * (W3.L / 2 + 26));
+    detailGroup.add(tier);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(W3.W + 34, 0.7, 12), wall);
+    cap.position.set(0, 13.8, sz * (W3.L / 2 + 26));
+    detailGroup.add(cap);
+  }
+  // ---- floodlight towers (medium + high) ----
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x2a3648 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const px = sx * (W3.W / 2 + 16), pz = sz * (W3.L / 2 + 21);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 21, 8), poleMat);
+    pole.position.set(px, 10.5, pz);
+    detailGroup.add(pole);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 0.5), poleMat);
+    head.position.set(px, 21.6, pz);
+    head.lookAt(0, 6, 0);
+    detailGroup.add(head);
+    const lamps = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.2), lampMat);
+    lamps.position.set(px, 21.6, pz);
+    lamps.lookAt(0, 6, 0);
+    lamps.translateZ(0.28);
+    detailGroup.add(lamps);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), glowMat);
+    glow.position.copy(lamps.position);
+    glow.quaternion.copy(lamps.quaternion);
+    glow.translateZ(0.5);
+    highGroup.add(glow);
   }
 }
 function buildGoals(){
@@ -1412,6 +1506,26 @@ function makeModel(p){
   }
   torso.add(headG);
 
+  // ---- number on the back of the shirt ----
+  if (p.data.num) {
+    const N = 128, nc = document.createElement('canvas');
+    nc.width = N; nc.height = N;
+    const ng = nc.getContext('2d');
+    ng.fillStyle = isLight(p.data.color || '#e0a52e') ? 'rgba(16,24,38,.92)' : 'rgba(255,255,255,.95)';
+    ng.font = '900 88px system-ui, Arial';
+    ng.textAlign = 'center'; ng.textBaseline = 'middle';
+    ng.fillText(String(p.data.num), N / 2, N / 2 + 4);
+    const numTex = new THREE.CanvasTexture(nc);
+    numTex.colorSpace = THREE.SRGBColorSpace;
+    const back = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.32, 0.32),
+      new THREE.MeshLambertMaterial({ map: numTex, transparent: true, depthWrite: false })
+    );
+    back.position.set(0, 0.3, -0.222);
+    back.rotation.y = Math.PI;
+    torso.add(back);
+  }
+
   // ---- arms: shoulder + elbow ----
   function makeArm(side){
     const sh = new THREE.Group();
@@ -1449,6 +1563,7 @@ function makeModel(p){
   const legL = makeLeg(-1), legR = makeLeg(1);
 
   g.scale.setScalar(scale);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
 
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
@@ -1507,11 +1622,14 @@ function updateModels(dt){
     }
     m.group.rotation.y = Math.atan2(p.fx, p.fy);
     m.shadow.position.set(m.group.position.x, 0.02, m.group.position.z);
+    const realShadow = !!(renderer && renderer.shadowMap && renderer.shadowMap.enabled);
     if (p === M.ctrl) {
       m.shadow.material.opacity = 1;
+      m.shadow.visible = true;
       m.shadow.scale.setScalar(1.12 + Math.sin(performance.now() / 260) * 0.06);
     } else {
       m.shadow.scale.setScalar(1);
+      m.shadow.visible = !realShadow;
     }
   }
   if (ballMesh) {
@@ -1522,6 +1640,24 @@ function updateModels(dt){
     if (ballMesh.userData.shadow) {
       ballMesh.userData.shadow.position.set(ballMesh.position.x, 0.03, ballMesh.position.z);
       ballMesh.userData.shadow.material.opacity = Math.max(0.15, 0.6 - h * 0.12);
+    }
+    // trail behind hard shots
+    const bSpeed = Math.hypot(M.ball.vx, M.ball.vy);
+    let slot = null;
+    for (const t of trailPool) {
+      t.userData.life -= dt * 2.6;
+      if (t.userData.life <= 0) { t.userData.life = 0; t.visible = false; }
+      else {
+        t.material.opacity = t.userData.life * 0.5;
+        t.scale.setScalar(0.55 + t.userData.life * 0.7);
+      }
+      if (!slot || t.userData.life < slot.userData.life) slot = t;
+    }
+    if (bSpeed > 330 && slot) {
+      slot.position.copy(ballMesh.position);
+      slot.userData.life = 1;
+      slot.visible = true;
+      slot.material.opacity = 0.5;
     }
   }
 }
@@ -1545,30 +1681,78 @@ function updateCamera(dt){
     clamp(1 - Math.abs(bz + W3.L / 2) / 15, 0, 1),
     clamp(1 - Math.abs(bz - W3.L / 2) / 15, 0, 1)
   );
-  const back = Math.max(13, dist * 0.95) * (1 - 0.1 * nearGoal);
-  const camZ = Math.min(33, bz + back);
-  const over = Math.max(0, camZ - 22);
-  const high = (Math.max(9.5, dist * 0.56) + over * 0.82) * (1 - 0.04 * nearGoal);
   const lead = clamp(speed / 900, 0, 1) * 2.6;
-  const want = new THREE.Vector3(bx * 0.55, high, camZ);
-  const kPos = 1 - Math.pow(0.004, Math.max(0.001, dt));
-  const kLook = 1 - Math.pow(0.0008, Math.max(0.001, dt));
-  camera.position.lerp(want, kPos);
-  camLook.lerp(new THREE.Vector3(bx * 0.62, 1.2, bz - Math.max(8, dist * 0.62) - lead), kLook);
+  const mode = camKey();
+  let want, look, kPos = 0.004, kLook = 0.0008;
+
+  if (mode === 'side') {
+    // side-on from the touchline, tracking along the length of the pitch
+    want = new THREE.Vector3(W3.W / 2 + 12, 14, clamp(bz, -W3.L / 2 + 3, W3.L / 2 - 3));
+    look = new THREE.Vector3(-1, 1.0, clamp(bz * 0.96, -W3.L / 2, W3.L / 2) - lead * 0.4);
+    kPos = 0.012; kLook = 0.004;
+  } else if (mode === 'player') {
+    // low and close behind the player you control
+    const p = M.ctrl || M.players[0];
+    const px = wx(p.x), pz = wz(p.y);
+    const fx = p.fx || 0, fy = p.fy || -1;
+    want = new THREE.Vector3(px - fx * 7.5, 4.3, pz - fy * 7.5);
+    look = new THREE.Vector3(bx * 0.5 + px * 0.5, 0.85, bz * 0.5 + pz * 0.5 - 3 - lead);
+    kPos = 0.03; kLook = 0.008;
+  } else if (mode === 'action') {
+    // tight action cam: pulls back as the ball speeds up
+    const backA = 10.5 + clamp(speed / 130, 0, 5.5);
+    want = new THREE.Vector3(bx * 0.9, 5.4 + clamp(speed / 260, 0, 3), bz + backA);
+    look = new THREE.Vector3(bx * 0.92, 0.85, bz - 6 - lead * 1.4);
+    kPos = 0.006; kLook = 0.0012;
+  } else if (mode === 'close') {
+    // low dramatic angle near the grass
+    want = new THREE.Vector3(bx * 0.95, 2.5 + nearGoal * 0.6, bz + 9.5);
+    look = new THREE.Vector3(bx, 0.9, bz - 5 - lead);
+    kPos = 0.01; kLook = 0.002;
+  } else {
+    // broadcast: high and angled, shows the shape of the pitch
+    const back = Math.max(16, dist * 1.08);
+    const camZ = Math.min(37, bz + back);
+    const over = Math.max(0, camZ - 22);
+    const high = Math.max(11.5, dist * 0.66) + over * 0.95;
+    want = new THREE.Vector3(bx * 0.5, high, camZ);
+    look = new THREE.Vector3(bx * 0.58, 0.9, bz - Math.max(9, dist * 0.66) - lead);
+  }
+  const kk1 = 1 - Math.pow(kPos, Math.max(0.001, dt));
+  const kk2 = 1 - Math.pow(kLook, Math.max(0.001, dt));
+  camera.position.lerp(want, kk1);
+  camLook.lerp(look, kk2);
   camera.lookAt(camLook);
+}
+function applyQuality(){
+  if (!renderer) return;
+  const q = qLevel();
+  const cap = q === 0 ? 1 : q === 1 ? 1.45 : 2;
+  renderer.setPixelRatio(Math.min(cap, DPR) * qScale);
+  if (renderer.shadowMap) {
+    const wantShadow = q >= 2 && qScale > 0.6;
+    if (renderer.shadowMap.enabled !== wantShadow) {
+      renderer.shadowMap.enabled = wantShadow;
+      renderer.shadowMap.needsUpdate = true;
+      if (scene) scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+    }
+  }
+  if (scene && scene.fog) {
+    scene.fog.near = q === 0 ? 42 : 55;
+    scene.fog.far = q === 0 ? 105 : 135;
+  }
+  if (detailGroup) detailGroup.visible = q >= 1;
+  if (highGroup) highGroup.visible = q >= 2;
 }
 let _fT = 0, _fN = 0;
 function governQuality(dt) {
   _fT += dt; _fN++;
   if (_fT < 2) return;
   const fps = _fN / _fT; _fT = 0; _fN = 0;
-  if (fps < 42 && qScale > 0.72) {
-    qScale = Math.max(0.72, qScale - 0.2);
-    renderer.setPixelRatio(Math.min(1.6, DPR) * qScale);
-  } else if (fps > 56 && qScale < 1) {
-    qScale = Math.min(1, qScale + 0.15);
-    renderer.setPixelRatio(Math.min(1.6, DPR) * qScale);
-  }
+  const before = qScale;
+  if (fps < 42 && qScale > 0.55) qScale = Math.max(0.55, qScale - 0.15);
+  else if (fps > 56 && qScale < 1) qScale = Math.min(1, qScale + 0.1);
+  if (qScale !== before) applyQuality();
 }
 function render(){
   if (!ready3D || !M) return;
@@ -1615,10 +1799,10 @@ function resize(){
   sc = Math.min(w / VW, h / VH);
   ox = (w - VW * sc) / 2; oy = (h - VH * sc) / 2;
   if (renderer) {
-    renderer.setPixelRatio(Math.min(1.75, dpr));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    applyQuality();
   }
 }
 function frame(t){
@@ -1634,6 +1818,12 @@ window.addEventListener('resize', () => { if (M) { resize(); render(); } });
 window.addEventListener('orientationchange', () => setTimeout(() => { if (M) { resize(); render(); } }, 250));
 
 $('#playBtn').addEventListener('click', startMatch);
+$('#camBtn').addEventListener('click', () => {
+  const next = CAM_MODES[(camIndex() + 1) % CAM_MODES.length];
+  S.settings.cam = next.key;
+  save();
+  toastMsg('كاميرا: ' + next.name);
+});
 $('#teamBtn').addEventListener('click', () => show('team'));
 $('#backHome').addEventListener('click', () => show('home'));
 $('#pauseBtn').addEventListener('click', () => {
