@@ -1136,7 +1136,9 @@ function shadowTexture(){
 function init3D(){
   if (ready3D) return;
   renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
+  const DPR = window.devicePixelRatio || 1;
+let qScale = 1;
+renderer.setPixelRatio(Math.min(1.6, DPR));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene();
@@ -1352,13 +1354,26 @@ function updateCamera(dt){
   const fov = 50;
   const viewW = aspect > 1.4 ? 26 : 22;
   const dist = (viewW / 2) / (Math.tan(fov * Math.PI / 360) * aspect);
-  const back = Math.max(15, dist * 1.05);
-  const high = Math.max(11, dist * 0.74);
+  const back = Math.max(13.5, dist * 0.95);
+  const high = Math.max(10, dist * 0.66);
   const want = new THREE.Vector3(bx * 0.55, high, Math.min(28.5, bz + back));
   const k = 1 - Math.pow(0.002, Math.max(0.001, dt));
   camera.position.lerp(want, k);
   camLook.lerp(new THREE.Vector3(bx * 0.6, 0.8, bz - Math.max(5, dist * 0.5)), k);
   camera.lookAt(camLook);
+}
+let _fT = 0, _fN = 0;
+function governQuality(dt) {
+  _fT += dt; _fN++;
+  if (_fT < 2) return;
+  const fps = _fN / _fT; _fT = 0; _fN = 0;
+  if (fps < 42 && qScale > 0.72) {
+    qScale = Math.max(0.72, qScale - 0.2);
+    renderer.setPixelRatio(Math.min(1.6, DPR) * qScale);
+  } else if (fps > 56 && qScale < 1) {
+    qScale = Math.min(1, qScale + 0.15);
+    renderer.setPixelRatio(Math.min(1.6, DPR) * qScale);
+  }
 }
 function render(){
   if (!ready3D || !M) return;
@@ -1411,7 +1426,7 @@ function frame(t){
   lastDt = dt;
   window.__dt = dt;
   if (M && !M.paused && !M.over) { update(dt); }
-  if (M) { paintStam(); updateClock(); render(); }
+  if (M) { paintStam(); updateClock(); render(); governQuality(dt); }
 }
 window.addEventListener('resize', () => { if (M) { resize(); render(); } });
 window.addEventListener('orientationchange', () => setTimeout(() => { if (M) { resize(); render(); } }, 250));
