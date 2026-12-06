@@ -1545,16 +1545,16 @@ function updateCamera(dt){
     clamp(1 - Math.abs(bz + W3.L / 2) / 15, 0, 1),
     clamp(1 - Math.abs(bz - W3.L / 2) / 15, 0, 1)
   );
-  const back = Math.max(12.5, dist * 0.92) * (1 - 0.14 * nearGoal);
-  const camZ = Math.min(34, bz + back);
-  const over = Math.max(0, camZ - 21);
-  const high = (Math.max(9.5, dist * 0.62) + over * 0.72) * (1 - 0.05 * nearGoal);
+  const back = Math.max(13, dist * 0.95) * (1 - 0.1 * nearGoal);
+  const camZ = Math.min(33, bz + back);
+  const over = Math.max(0, camZ - 22);
+  const high = (Math.max(9.5, dist * 0.56) + over * 0.82) * (1 - 0.04 * nearGoal);
   const lead = clamp(speed / 900, 0, 1) * 2.6;
   const want = new THREE.Vector3(bx * 0.55, high, camZ);
   const kPos = 1 - Math.pow(0.004, Math.max(0.001, dt));
   const kLook = 1 - Math.pow(0.0008, Math.max(0.001, dt));
   camera.position.lerp(want, kPos);
-  camLook.lerp(new THREE.Vector3(bx * 0.62, 0.8, bz - Math.max(4.5, dist * 0.45) - lead), kLook);
+  camLook.lerp(new THREE.Vector3(bx * 0.62, 1.2, bz - Math.max(8, dist * 0.62) - lead), kLook);
   camera.lookAt(camLook);
 }
 let _fT = 0, _fN = 0;
